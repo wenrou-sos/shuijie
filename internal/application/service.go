@@ -51,18 +51,28 @@ func (s *Service) Transition(ctx context.Context, id string, next domain.AlertSt
 	return a, nil
 }
 func (s *Service) Resolve(ctx context.Context, id, actor string) (domain.Alert, domain.EvidenceBundle, error) {
-	a, err := s.Transition(ctx, id, domain.AlertResolved, actor)
+	a, err := s.db.GetAlert(id)
 	if err != nil {
 		return domain.Alert{}, domain.EvidenceBundle{}, err
 	}
-	e, err := buildResolutionEvidence(a, actor, time.Now().UTC())
+	old := a.Version
+	now := time.Now().UTC()
+	if err = a.Transition(domain.AlertResolved, actor, now); err != nil {
+		return domain.Alert{}, domain.EvidenceBundle{}, err
+	}
+	e, err := buildResolutionEvidence(a, actor, now)
 	if err != nil {
-		return domain.Alert{}, e, err
+		return domain.Alert{}, domain.EvidenceBundle{}, err
 	}
-	if err = s.db.SaveEvidence(e); err != nil {
-		return domain.Alert{}, e, err
+	// Persist the transition and the sealed evidence together: the store
+	// commits both only when they succeed, so a duplicate-evidence or
+	// version-conflict error leaves the prior alert state and existing
+	// evidence in place rather than marking the alert resolved.
+	resolved, saved, err := s.db.ResolveAlert(a, old, e)
+	if err != nil {
+		return domain.Alert{}, domain.EvidenceBundle{}, err
 	}
-	return a, e, nil
+	return resolved, saved, nil
 }
 
 func buildResolutionEvidence(a domain.Alert, actor string, sealedAt time.Time) (domain.EvidenceBundle, error) {

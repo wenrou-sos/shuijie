@@ -96,6 +96,30 @@ func (m *Memory) ListAlerts() []domain.Alert {
 	}
 	return out
 }
+// ResolveAlert commits the alert transition and the sealed evidence
+// together. It persists the updated alert and the evidence only when
+// both steps can succeed, so a storage conflict on either step leaves
+// the pre-existing alert state and evidence untouched. The version
+// mismatch and existing-evidence cases surface as ErrDuplicate, and a
+// missing alert surfaces as ErrNotFound, matching UpdateAlert and
+// SaveEvidence semantics.
+func (m *Memory) ResolveAlert(a domain.Alert, expected int64, e domain.EvidenceBundle) (domain.Alert, domain.EvidenceBundle, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	cur, ok := m.alerts[a.ID]
+	if !ok {
+		return domain.Alert{}, domain.EvidenceBundle{}, ErrNotFound
+	}
+	if cur.Version != expected {
+		return domain.Alert{}, domain.EvidenceBundle{}, ErrDuplicate
+	}
+	if _, exists := m.evidence[e.AlertID]; exists {
+		return domain.Alert{}, domain.EvidenceBundle{}, ErrDuplicate
+	}
+	m.alerts[a.ID] = a
+	m.evidence[e.AlertID] = e
+	return a, e, nil
+}
 func (m *Memory) SaveEvidence(e domain.EvidenceBundle) error {
 	m.mu.Lock()
 	defer m.mu.Unlock()
