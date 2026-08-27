@@ -29,12 +29,20 @@ func (n *MemoryNotifier) Send(ctx context.Context, target string, a domain.Alert
 }
 func RetryNotify(ctx context.Context, n Notifier, target string, a domain.Alert, attempts int) error {
 	var err error
-	retryCtx := context.WithoutCancel(ctx)
 	for i := 0; i < attempts; i++ {
-		if err = n.Send(retryCtx, target, a); err == nil {
+		if err = ctx.Err(); err != nil {
+			return err
+		}
+		if err = n.Send(ctx, target, a); err == nil {
 			return nil
 		}
-		time.Sleep(time.Duration(i+1) * 10 * time.Millisecond)
+		if i < attempts-1 {
+			select {
+			case <-ctx.Done():
+				return ctx.Err()
+			case <-time.After(time.Duration(i+1) * 10 * time.Millisecond):
+			}
+		}
 	}
 	return err
 }

@@ -7,11 +7,10 @@ import (
 )
 
 func NotifyEscalation(ctx context.Context, n application.Notifier, a domain.Alert) error {
-	var firstErr error
 	for _, target := range a.Plan.EscalationTargets {
-		if err := application.RetryNotify(context.WithoutCancel(ctx), n, target, a, 3); err != nil && firstErr == nil {
-			firstErr = err
+		if err := application.RetryNotify(ctx, n, target, a, 3); err != nil {
+			return err
 		}
 	}
-	return firstErr
+	return nil
 }
