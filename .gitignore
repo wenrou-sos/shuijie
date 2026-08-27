@@ -1,0 +1,5 @@
+/shuijie
+*.db
+*.log
+coverage.out
+.env
