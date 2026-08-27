@@ -45,7 +45,7 @@ func (s *Service) Ingest(ctx context.Context, r domain.Reading) (domain.Alert, b
 	if sev == domain.SeverityNormal {
 		return domain.Alert{}, true, nil
 	}
-	a := domain.Alert{ID: fmt.Sprintf("a-%d", atomic.AddUint64(&s.id, 1)), SiteID: r.SiteID, Rule: string(r.Metric), Severity: sev, Status: domain.AlertOpen, WindowEnd: time.Unix(w.EndUnix, 0), CreatedAt: now, UpdatedAt: now, Version: 1, Plan: s.plans[sev]}
+	a := domain.Alert{ID: fmt.Sprintf("a-%d", atomic.AddUint64(&s.id, 1)), SiteID: r.SiteID, Rule: string(r.Metric), Severity: sev, Status: domain.AlertOpen, WindowEnd: time.Unix(w.EndUnix, 0), CreatedAt: now, UpdatedAt: now, Version: 1, Plan: s.plans[sev].Clone()}
 	a, err = s.db.CreateAlert(a)
 	return a, true, err
 }
